@@ -1,0 +1,22 @@
+.room-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 24px 0;
+}
+
+.room-header__mark {
+  font-size: 1.08rem;
+}
+
+.room-header__chip {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  background: transparent;
+  border: 1px solid #5b421d;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

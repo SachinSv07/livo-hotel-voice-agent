@@ -1,296 +1,383 @@
-# LIVO — AI-Powered Hotel Concierge & Operations Platform
+﻿# LIVO — AI-Powered Hotel Concierge & Operations Platform
 
-LIVO is an AI-powered hotel concierge and operations platform designed to connect guests with hotel services and help hotel teams coordinate service requests through a unified workspace.
+LIVO is an AI-powered hotel concierge and operations platform that connects hotel guests with hotel services and helps staff coordinate guest requests through a unified workspace.
 
-Guests can interact with a room-specific digital concierge through voice or text, while hotel staff can use the operations dashboard to review requests and coordinate day-to-day service workflows.
+Guests interact with a room-specific digital concierge, while hotel staff use an operations dashboard to review requests and manage service workflows.
 
-## Product Overview
-
-Hotel guests often need to contact different departments for housekeeping, maintenance, room service, and general assistance. These requests can arrive through disconnected channels, making it difficult for staff to track progress and maintain a consistent guest experience.
+## Project Overview
 
 LIVO brings guest communication and hotel operations into one workflow:
 
 1. A guest opens the concierge for their room.
-2. The guest communicates a request through voice or text.
-3. The request is handled by the configured AI and application workflow.
-4. The request is made available to the relevant hotel operations workflow.
-5. Staff review and update the request as it progresses.
+2. The guest communicates a request through the guest interface.
+3. The LiveKit voice agent processes voice interactions.
+4. Supported service requests are stored through Supabase.
+5. Hotel staff review and manage requests through the operations dashboard.
 
-The application contains two primary experiences.
+The project consists of three main components.
 
 ### Guest Concierge
 
-- Room-specific guest interface accessible through a URL such as `/guest/403`.
-- Voice interaction powered by the ElevenLabs Conversational AI client.
-- Text-based conversation interface.
-- Room context passed to the voice agent through dynamic variables.
-- Quick actions for common hotel needs, including housekeeping, maintenance, room service, and hotel information.
-- Mobile-oriented interface designed for guests using their own devices.
+- Room-specific guest interface.
+- Voice interaction powered by LiveKit.
+- Text-based guest interaction interface.
+- Browser microphone access.
+- Room context passed to the backend when requesting a voice session.
+- Supabase integration for supported guest workflows.
 
 ### Staff Operations Dashboard
 
-- Centralized workspace for hotel operations.
-- Guest request views and department-oriented workflows.
+- Centralized hotel operations workspace.
+- Guest request management.
+- Department-oriented workflows.
 - Task management and request status interfaces.
-- Role-aware navigation and staff-oriented views.
-- Guest conversation and operational information views.
-- Additional dashboard areas for analytics, knowledge, messaging, receptionist workflows, sales workflows, and settings.
-- Supabase-backed request and conversation functionality where configured.
+- Staff-oriented views, analytics, messaging, knowledge, and settings.
+- Supabase-backed functionality for supported workflows.
 
-> **Implementation note:** The repository contains both connected application workflows and interface modules that currently use local or demonstration data. The presence of a dashboard screen does not necessarily mean that the screen is backed by a production service.
+### Python Voice Backend
 
-## Key Capabilities
+- LiveKit Agents-based voice assistant.
+- Groq speech-to-text using Whisper.
+- Groq LLM using `openai/gpt-oss-20b`.
+- Local Piper text-to-speech.
+- Silero voice activity detection.
+- FastAPI token server for guest LiveKit sessions.
+- Supabase room verification and guest request integration.
 
-| Capability | Description |
-| --- | --- |
-| Guest communication | Guests can interact with the concierge through voice or text. |
-| Room context | The guest experience receives a room identifier from its route and can pass room context to the voice agent. |
-| Service requests | Supported request workflows use Supabase to store and retrieve request records. |
-| Staff coordination | Staff-facing views provide interfaces for reviewing requests and coordinating operational work. |
-| Conversation records | The application includes Supabase integration for supported guest conversation data. |
-| Separate guest build | The guest experience can be built independently from the full staff application. |
+> **Implementation note:** Some staff dashboard modules still contain legacy ElevenLabs integration or use local/demo data. The guest-facing voice experience uses LiveKit. Not every dashboard module should be considered production-connected.
 
-## Application Architecture
-
-LIVO is implemented as a React application with separate entry points for the full staff application and the guest-only experience.
+## Architecture
 
 ```text
-                           LIVO
-                            |
-               +------------+------------+
-               |                         |
-         Guest Concierge           Staff Dashboard
-          /guest/:room                    |
-               |                  Operations workspace
-          React + Vite                     |
-               |                 +--------+---------+
-        Voice / Text UI           |        |         |
-               |               Requests  Tasks   Other views
-        ElevenLabs client          |        |
-               |                  +--------+
-               |                      |
-               +----------------------+
-                                      |
-                                   Supabase
-                           Requests & Conversations
-                                      |
-                              Realtime updates
+                         LIVO
+                          |
+             +------------+------------+
+             |            |            |
+         Guest UI    Staff Dashboard  Voice Backend
+             |            |            |
+          React        React/Vite    Python
+          Vite         TypeScript    LiveKit Agents
+             |            |            |
+             |         Supabase        |
+             |            |            |
+             +------------+------------+
+                          |
+                       Supabase
+                 Database and Realtime
+                          |
+                    LiveKit Server
+                          |
+                  Guest Voice Session
+                          |
+                 Groq STT + LLM
+                          |
+                     Piper TTS
 ```
 
-### Main Components
+### Guest Voice Session Flow
 
-| Component | Responsibility |
-| --- | --- |
-| Guest Concierge | Room-specific interface for guest voice and text interactions. |
-| ElevenLabs Conversational AI | Provides the voice conversation client and receives configured room context. |
-| Staff Dashboard | Provides staff-facing operational and management interfaces. |
-| Supabase | Provides database and realtime functionality for supported request and conversation workflows. |
-| Google GenAI SDK | Supports AI-related functionality where configured in the application. |
+1. The guest opens a room-specific page.
+2. The guest UI sends the room identifier to the FastAPI token server.
+3. The token server verifies the room against Supabase.
+4. The server creates a unique LiveKit room and generates a participant token.
+5. The guest UI connects to LiveKit.
+6. LiveKit dispatches the configured `livo` agent.
+7. The Python agent processes the conversation using Groq, Silero, and Piper.
+8. Supported service requests are submitted to Supabase.
 
-The guest experience has its own application entry point and build target. This allows the guest interface to be deployed separately from the full staff dashboard.
+The token server endpoint is:
+
+`POST /api/livekit/token`
+
+It accepts a JSON request containing `room_id` and returns the LiveKit server URL, participant token, and room name.
 
 ## Technology Stack
 
 | Area | Technologies |
-| --- | --- |
-| Frontend | React 19, TypeScript |
+|---|---|
+| Staff frontend | React 19, TypeScript |
+| Guest frontend | React 18, JavaScript |
 | Build tooling | Vite, npm |
-| Styling | Tailwind CSS 4, custom CSS |
-| UI and animation | Lucide React, Motion |
-| Voice AI | ElevenLabs Conversational AI (`@elevenlabs/client`) |
-| Backend services | Supabase |
-| Database | PostgreSQL (through Supabase) |
-| AI integration | Google GenAI SDK |
-| Data visualization | Recharts |
+| Styling and UI | Tailwind CSS, custom CSS, Lucide React, Motion |
+| Guest voice transport | LiveKit |
+| Voice agent | LiveKit Agents |
+| Speech-to-text | Groq Whisper (`whisper-large-v3-turbo`) |
+| Language model | Groq (`openai/gpt-oss-20b`) |
+| Text-to-speech | Piper |
+| Voice activity detection | Silero |
+| Token server | Python, FastAPI, Uvicorn |
+| Backend and database | Supabase, PostgreSQL |
+| Other AI integration | Google GenAI SDK in existing dashboard code |
+
+## Repository Structure
+
+```text
+livo-hotel-voice-agent/
+├── src/                       # Staff dashboard source
+├── public/                    # Staff dashboard static assets
+├── supabase/                  # Database schemas and policies
+│
+├── guest-ui/                  # Separate guest application
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   └── .env.example
+│
+├── Voice-agent/               # Python voice backend
+│   ├── agent.py
+│   ├── token_server.py
+│   ├── piper_tts.py
+│   ├── download_model.py
+│   ├── requirements.txt
+│   └── .env.example
+│
+├── index.html                 # Staff dashboard entry
+├── guest.html                 # Legacy guest build entry
+├── package.json               # Staff dashboard dependencies
+├── vite.config.ts
+├── .env.example
+├── .gitignore
+└── README.md
+```
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (LTS recommended)
-- npm
-- A Supabase project for database-backed features
-- An ElevenLabs agent for guest voice conversations
+- Node.js and npm
+- A Python version compatible with the installed LiveKit Agents and Piper dependencies
+- A Supabase project
+- A LiveKit server or LiveKit Cloud project
+- A Groq API key
+- Git
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
-```bash
-git clone https://github.com/SachinSv07/livo-hotel-ai.git
-cd livo-hotel-ai
+```powershell
+git clone https://github.com/SachinSv07/livo-hotel-voice-agent.git
+cd livo-hotel-voice-agent
 ```
 
-### 2. Install dependencies
+### 2. Staff Dashboard
 
-```bash
-npm install
+Install dependencies:
+
+```powershell
+npm ci
 ```
 
-### 3. Configure environment variables
-
-Create a local environment file from the example.
-
-**Windows PowerShell**
+Create the environment file:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-**macOS / Linux**
+Configure the variables required by the staff dashboard.
 
-```bash
-cp .env.example .env
-```
+Start the development server:
 
-Configure the variables required by the features you intend to run:
-
-| Variable | Purpose |
-| --- | --- |
-| `VITE_ELEVENLABS_AGENT_ID` | ElevenLabs agent identifier used by the guest voice client. |
-| `VITE_SUPABASE_URL` | Supabase project URL. |
-| `VITE_SUPABASE_ANON_KEY` | Supabase client key used by the frontend. |
-| `GEMINI_API_KEY` | Gemini API credential for the integration where configured. |
-| `APP_URL` | Application URL used by the relevant runtime configuration. |
-
-**Credential handling**
-
-- Only expose values intended for browser use through `VITE_*` variables.
-- Do not commit `.env` files or private credentials.
-- Never put a Gemini secret, Supabase service-role key, or private provider API key in client-side code.
-- Keep server-side secrets in a trusted backend or the relevant provider's secure environment configuration.
-
-### 4. Start the development server
-
-```bash
+```powershell
 npm run dev
 ```
 
-Open the application at the local URL printed by Vite. The configured development server uses port `3000`.
+The staff dashboard runs at:
 
-- Staff application: `http://localhost:3000/`
-- Guest concierge example: `http://localhost:3000/guest/403`
+`http://localhost:3000`
 
-Replace `403` with the room identifier you want to use for local testing.
+Build the staff dashboard:
 
-## Available Scripts
+```powershell
+npm run build
+```
 
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Starts the Vite development server. |
-| `npm run build` | Builds the full application. |
-| `npm run build:guest` | Builds the guest-only application. |
-| `npm run preview` | Previews a production build locally. |
-| `npm run lint` | Runs the configured TypeScript validation command. |
+### 3. Guest UI
+
+Open a separate terminal:
+
+```powershell
+cd guest-ui
+npm ci
+```
+
+Create the guest environment file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure:
+
+| Variable | Purpose |
+|---|---|
+| `VITE_SUPABASE_URL` | Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Supabase publishable/anonymous client key |
+| `VITE_TOKEN_SERVER_URL` | Base URL of the FastAPI token server |
+
+For local development, the token server URL is:
+
+`http://127.0.0.1:8000`
+
+Start the guest application:
+
+```powershell
+npm run dev
+```
+
+Vite normally serves it at:
+
+`http://localhost:5173`
+
+Build the guest application:
+
+```powershell
+npm run build
+```
+
+### 4. Python Voice Backend
+
+Open another terminal:
+
+```powershell
+cd Voice-agent
+```
+
+Create and activate a virtual environment:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Install dependencies:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Create the environment file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure the following variables in `Voice-agent/.env`:
+
+| Variable | Purpose |
+|---|---|
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase service-role key |
+| `LIVEKIT_URL` | LiveKit server URL |
+| `LIVEKIT_API_KEY` | LiveKit API key |
+| `LIVEKIT_API_SECRET` | LiveKit API secret |
+| `GROQ_API_KEY` | Groq API key |
+
+Never expose the Supabase service-role key or LiveKit API secret in frontend environment variables.
+
+### 5. Download the Piper Voice Model
+
+Piper model files are excluded from Git because they are binary assets.
+
+From inside `Voice-agent/`, run:
+
+```powershell
+python download_model.py
+```
+
+The configured voice model is downloaded into:
+
+`Voice-agent/models/piper/`
+
+The model downloader does not require a separate Python package installation.
+
+### 6. Start the Token Server
+
+From inside `Voice-agent/`, with the virtual environment activated:
+
+```powershell
+python -m uvicorn token_server:app --host 127.0.0.1 --port 8000 --reload
+```
+
+The local token server is available at:
+
+`http://127.0.0.1:8000`
+
+### 7. Start the LiveKit Voice Agent
+
+Open another terminal:
+
+```powershell
+cd Voice-agent
+.\.venv\Scripts\Activate.ps1
+python agent.py dev
+```
+
+The agent must be running and registered with the configured LiveKit environment for guest voice sessions to work.
 
 ## Supabase Configuration
 
-The repository includes SQL scripts for the database structures used by supported application workflows.
+The repository includes SQL scripts in `supabase/` for supported database workflows:
+
+- `requests.sql` — guest service request structures.
+- `guest_conversations.sql` — guest conversation records.
+- `staff.sql` — staff-related structures.
+- `role_rls.sql` — role-oriented row-level security configuration.
+
+Before applying the scripts:
 
 1. Create a Supabase project.
-2. Open the project's SQL Editor.
-3. Review and execute the SQL files in the `supabase/` directory in the required dependency order:
-   - `requests.sql` — request table setup and related configuration.
-   - `guest_conversations.sql` — guest conversation records.
-   - `staff.sql` — staff profile-related structures.
-   - `role_rls.sql` — role-oriented row-level security configuration; review its dependencies before applying.
-4. Add the project URL and client key to your local environment.
-5. Configure and verify Supabase Authentication, database permissions, and Realtime for the workflows you plan to use.
+2. Review the SQL files and their dependencies.
+3. Execute the required scripts in the Supabase SQL Editor.
+4. Configure authentication and database permissions.
+5. Enable and verify Realtime where required.
+6. Confirm that the `rooms` table contains the room records used by the token server.
 
-Review every SQL policy before connecting real guest or employee data. Apply least-privilege access and verify that users can access only the records permitted by their role.
+Review all Row Level Security policies before using real hotel or guest data.
 
-## Guest-Only Build and Deployment
+## LiveKit Configuration
 
-The guest concierge can be built independently:
+The token server:
 
-```bash
-npm run build:guest
-```
+- Validates the supplied room ID against Supabase.
+- Generates a unique LiveKit room for each guest session.
+- Issues a short-lived participant token.
+- Dispatches the agent named `livo` with room metadata.
 
-The build output is written to `dist-guest/`.
+The Python agent must be configured with the same LiveKit environment and agent name.
 
-Deploy that directory to a static hosting provider that supports the required route handling. Guest URLs such as `/guest/403` must resolve to the guest application entry point. The repository includes a Vercel rewrite configuration under `public/`.
+For deployment, configure the token server's CORS allowed origins to include the actual guest UI domain. The current local configuration allows `http://localhost:5173` only.
 
-Use HTTPS in deployed environments. Browser microphone access requires a secure context, except for local development.
+## Existing Dashboard Integrations
 
-## Repository Structure
+The staff dashboard contains additional modules and integrations beyond the guest voice workflow.
 
-```text
-livo-hotel-ai/
-├── public/
-│   ├── assets/                 Static assets
-│   └── vercel.json             Guest route rewrite configuration
-├── scripts/
-│   └── prepare-guest-dist.mjs  Guest build output preparation
-├── src/
-│   ├── components/
-│   │   ├── analytics/          Analytics views
-│   │   ├── common/             Shared dashboard components
-│   │   ├── dashboard/          Operations overview
-│   │   ├── guest/              Guest concierge interface
-│   │   ├── knowledge/          Hotel knowledge views
-│   │   ├── lancepad/            Staff operations workspace
-│   │   ├── landing/             Landing and login views
-│   │   ├── messages/            Messaging views
-│   │   ├── pipeline/            Pipeline views
-│   │   ├── receptionist/        Receptionist AI views
-│   │   ├── requests/             Guest request management
-│   │   ├── sales/                Sales views
-│   │   ├── settings/             Application settings
-│   │   └── tasks/                Task management
-│   ├── config/                  Role and permission configuration
-│   ├── context/                 Shared application state
-│   ├── data/                    Initial and demonstration data
-│   ├── hooks/                   Reusable React hooks
-│   ├── services/                AI, authentication, Supabase and domain services
-│   ├── types/                   Shared TypeScript types
-│   ├── App.tsx                  Main application route boundary
-│   ├── guest-main.tsx           Guest-only application entry point
-│   └── main.tsx                 Full application entry point
-├── supabase/                    Database schemas and policies
-├── .env.example                 Environment variable template
-├── guest.html                   Guest build HTML entry
-├── index.html                   Main application HTML entry
-├── package.json
-└── vite.config.ts
-```
+Some existing code still references ElevenLabs, including staff-side receptionist and conversation-related modules. These are separate from the LiveKit guest voice implementation.
 
-## Configuration and Integration Notes
-
-### Voice agent
-
-The guest voice experience uses the ElevenLabs client and the agent identifier configured through `VITE_ELEVENLABS_AGENT_ID`. The agent must be configured in the ElevenLabs workspace with the appropriate conversation instructions, dynamic variables, and any tools required by the intended workflow.
-
-A frontend connection to a voice agent does not, by itself, guarantee that a guest request is persisted or routed to a staff member. Verify the agent's tool configuration and the corresponding backend handler before enabling request actions.
-
-### Room context
-
-The guest route uses a room identifier, for example `/guest/403`. Treat this value as application context, not as proof that the person using the link is an authorized occupant of that room.
-
-For a real deployment, use a secure guest-session or signed-token mechanism and validate room access on the server.
-
-### Dashboard data
-
-Some dashboard modules currently use local state or demonstration data. Confirm the persistence and backend integration of each module before relying on it for hotel operations.
+The presence of an integration or dashboard screen does not guarantee that it is currently active or backed by a production service. Verify each workflow before relying on it operationally.
 
 ## Security and Production Considerations
 
 Before deploying LIVO in a live hotel environment:
 
-- Review and harden all Supabase Row Level Security policies.
-- Replace permissive development policies with least-privilege policies.
-- Do not treat a room number in a URL as an authentication credential.
-- Keep private API keys and service-role credentials out of the browser bundle.
-- Verify the complete voice-agent-to-backend request workflow.
-- Add server-side validation for room identity, request fields, and staff permissions.
-- Test authentication, authorization, error handling, and data isolation.
-- Add automated tests and operational monitoring for critical request workflows.
-- Review privacy, retention, and consent requirements for guest voice and conversation data.
+- Keep private credentials on the backend.
+- Use HTTPS for deployed applications.
+- Restrict token-server CORS to trusted frontend origins.
+- Validate guest room access and session authorization server-side.
+- Review Supabase Row Level Security policies.
+- Apply least-privilege access to guest and staff data.
+- Validate request fields and department routing.
+- Review microphone permissions and guest consent.
+- Define data retention policies for conversation records.
+- Add monitoring and error handling for critical workflows.
 
-These are deployment requirements, not claims that every item is already implemented.
+A room identifier in a URL should not be treated as proof of guest identity.
+
+These are deployment considerations, not claims that every requirement is already implemented.
 
 ## Contributors
 
 - Sachin S V
-- Dharshan 
-----
+- Dharshan
 
-LIVO — Connecting guest experiences with hotel operations.
+---
+
+**LIVO — Connecting guest experiences with hotel operations.**

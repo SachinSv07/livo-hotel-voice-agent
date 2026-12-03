@@ -1,0 +1,7 @@
+﻿livekit-agents[groq,silero]
+faster-whisper
+piper-tts
+python-dotenv
+fastapi
+uvicorn[standard]
+supabase

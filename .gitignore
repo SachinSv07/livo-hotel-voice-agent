@@ -1,8 +1,30 @@
+# Node
 node_modules/
-build/
+.next/
 dist/
+build/
 coverage/
-.DS_Store
 *.log
-.env*
+.DS_Store
+
+# Environment secrets
+.env
+.env.*
 !.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Piper models
+Voice-agent/models/
+Voice-agent/.cache/
+
+# Runtime files
+*.db
+*.sqlite3
+*.wav
