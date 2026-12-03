@@ -17,7 +17,10 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "https://livo-guest-ui-wtf3-1cjo7cbyz-sachinsv07s-projects.vercel.app",
+    ],
     allow_methods=["POST"],
     allow_headers=["Content-Type"],
 )
