@@ -31,13 +31,24 @@ LIVEKIT_URL = os.getenv("LIVEKIT_URL")
 LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY")
 LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET")
 
+SUPPORTED_LANGUAGES = {"en", "ta", "ml"}
+
 
 class TokenRequest(BaseModel):
     room_id: str
+    language: str = "en"
 
 
 @app.post("/api/livekit/token")
 async def create_token(body: TokenRequest):
+    language = body.language.strip().lower()
+
+    if language not in SUPPORTED_LANGUAGES:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported language. Choose en, ta, or ml.",
+        )
+
     required = [
         SUPABASE_URL,
         SUPABASE_SERVICE_ROLE_KEY,
@@ -47,10 +58,15 @@ async def create_token(body: TokenRequest):
     ]
 
     if not all(required):
-        raise HTTPException(500, "Server configuration is incomplete")
+        raise HTTPException(
+            status_code=500,
+            detail="Server configuration is incomplete",
+        )
 
-    # Verify the room using the server-side Supabase credentials.
-    supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    supabase = create_client(
+        SUPABASE_URL,
+        SUPABASE_SERVICE_ROLE_KEY,
+    )
 
     result = (
         supabase.table("rooms")
@@ -61,16 +77,15 @@ async def create_token(body: TokenRequest):
     )
 
     if not result.data:
-        raise HTTPException(404, "Room not found")
+        raise HTTPException(status_code=404, detail="Room not found")
 
     room_number = str(result.data["room_number"])
-
-    # Every guest session gets a unique LiveKit room.
     livekit_room = f"livo-{uuid.uuid4().hex}"
 
     metadata = json.dumps({
         "room_id": str(result.data["id"]),
         "room_number": room_number,
+        "language": language,
     })
 
     token = (
