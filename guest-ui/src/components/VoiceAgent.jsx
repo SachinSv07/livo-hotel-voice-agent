@@ -13,8 +13,15 @@ const TOKEN_SERVER_URL =
   import.meta.env.VITE_TOKEN_SERVER_URL ||
   "http://127.0.0.1:8000";
 
+const LANGUAGES = [
+  { code: "en", label: "English" },
+  { code: "ta", label: "தமிழ்" },
+];
+
 export default function VoiceAgent({ room: guestRoom, onEnd }) {
-  const [status, setStatus] = useState("connecting");
+  const [selectedLanguage, setSelectedLanguage] = useState("en");
+  const [hasStarted, setHasStarted] = useState(false);
+  const [status, setStatus] = useState("idle");
   const [isSpeaking, setIsSpeaking] = useState(false);
 
   const livekitRoomRef = useRef(null);
@@ -29,7 +36,6 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
     setStatus("connecting");
 
     try {
-      // Ask our backend for a secure, short-lived token.
       const response = await fetch(
         `${TOKEN_SERVER_URL}/api/livekit/token`,
         {
@@ -39,14 +45,13 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
           },
           body: JSON.stringify({
             room_id: guestRoom.id,
+            language: selectedLanguage,
           }),
         }
       );
 
       if (!response.ok) {
-        throw new Error(
-          `Token request failed: ${response.status}`
-        );
+        throw new Error(`Token request failed: ${response.status}`);
       }
 
       const data = await response.json();
@@ -56,14 +61,20 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
       }
 
       const livekitRoom = new Room();
-
       livekitRoomRef.current = livekitRoom;
 
-      // Receive LIVO's audio.
       livekitRoom.on(
         RoomEvent.TrackSubscribed,
         (track, publication, participant) => {
           if (track.kind === Track.Kind.Audio) {
+            console.log("[LIVO AUDIO] Track subscribed:", {
+              participant: participant.identity,
+              trackSid: track.sid,
+              trackKind: track.kind,
+              existingAudioElements:
+                audioContainerRef.current?.querySelectorAll("audio").length ?? 0,
+            });
+
             const audioElement = track.attach();
             audioElement.autoplay = true;
             audioElement.setAttribute("playsinline", "");
@@ -75,15 +86,15 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
         }
       );
 
-      // Remove audio when a track is unsubscribed.
       livekitRoom.on(
         RoomEvent.TrackUnsubscribed,
         (track) => {
           track.detach().forEach((element) => element.remove());
+
+          console.log("[LIVO AUDIO] Track unsubscribed:", track.sid);
         }
       );
 
-      // Detect when LIVO is speaking.
       livekitRoom.on(
         RoomEvent.ActiveSpeakersChanged,
         (speakers) => {
@@ -106,13 +117,11 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
         }
       });
 
-      // Connect to LiveKit.
       await livekitRoom.connect(
         data.server_url,
         data.participant_token
       );
 
-      // Enable the guest microphone.
       await livekitRoom.localParticipant.setMicrophoneEnabled(true);
 
       if (mountedRef.current) {
@@ -132,11 +141,10 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
     } finally {
       connectingRef.current = false;
     }
-  }, [guestRoom.id]);
+  }, [guestRoom.id, selectedLanguage]);
 
   useEffect(() => {
     mountedRef.current = true;
-    connect();
 
     return () => {
       mountedRef.current = false;
@@ -145,8 +153,19 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
         livekitRoomRef.current.disconnect();
         livekitRoomRef.current = null;
       }
+
+      if (audioContainerRef.current) {
+        audioContainerRef.current
+          .querySelectorAll("audio")
+          .forEach((element) => element.remove());
+      }
     };
-  }, [connect]);
+  }, []);
+
+  const handleStart = () => {
+    setHasStarted(true);
+    connect();
+  };
 
   const handleEnd = async () => {
     if (livekitRoomRef.current) {
@@ -160,9 +179,7 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
   let statusText = "Connecting to LIVO...";
 
   if (status === "connected") {
-    statusText = isSpeaking
-      ? "LIVO is speaking..."
-      : "Listening...";
+    statusText = isSpeaking ? "LIVO is speaking..." : "Listening...";
   } else if (status === "failed") {
     statusText =
       "We couldn't reach LIVO. Check your microphone access and try again.";
@@ -183,9 +200,7 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
           Back
         </button>
 
-        <span className="wordmark voice-agent__mark">
-          LIVO
-        </span>
+        <span className="wordmark voice-agent__mark">LIVO</span>
 
         <span className="voice-agent__room">
           Room {guestRoom.room_number}
@@ -193,51 +208,92 @@ export default function VoiceAgent({ room: guestRoom, onEnd }) {
       </div>
 
       <div className="voice-agent__body">
-        <p className="voice-agent__prompt">
-          How can I help?
-        </p>
+        {!hasStarted ? (
+          <>
+            <p className="voice-agent__prompt">
+              Choose your language
+            </p>
 
-        <div
-          className={`voice-orb${
-            isSpeaking ? " voice-orb--speaking" : ""
-          }`}
-          aria-hidden="true"
-        >
-          <span className="voice-orb__ring voice-orb__ring--outer" />
-          <span className="voice-orb__ring voice-orb__ring--inner" />
-          <span className="voice-orb__core" />
-        </div>
+            <p className="voice-agent__language-description">
+              Select the language you'd like to speak with LIVO.
+            </p>
 
-        <p
-          className="voice-agent__status"
-          role="status"
-          aria-live="polite"
-        >
-          {statusText}
-        </p>
+            <div className="voice-agent__languages">
+              {LANGUAGES.map((language) => (
+                <button
+                  key={language.code}
+                  type="button"
+                  className={`voice-agent__language-button${
+                    selectedLanguage === language.code
+                      ? " voice-agent__language-button--selected"
+                      : ""
+                  }`}
+                  onClick={() => setSelectedLanguage(language.code)}
+                  aria-pressed={selectedLanguage === language.code}
+                >
+                  {language.label}
+                </button>
+              ))}
+            </div>
 
-        {status === "failed" && (
-          <button
-            type="button"
-            className="voice-agent__retry"
-            onClick={connect}
-          >
-            Try again
-          </button>
+            <button
+              type="button"
+              className="voice-agent__retry"
+              onClick={handleStart}
+            >
+              Start Conversation
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="voice-agent__prompt">
+              How can I help?
+            </p>
+
+            <div
+              className={`voice-orb${
+                isSpeaking ? " voice-orb--speaking" : ""
+              }`}
+              aria-hidden="true"
+            >
+              <span className="voice-orb__ring voice-orb__ring--outer" />
+              <span className="voice-orb__ring voice-orb__ring--inner" />
+              <span className="voice-orb__core" />
+            </div>
+
+            <p
+              className="voice-agent__status"
+              role="status"
+              aria-live="polite"
+            >
+              {statusText}
+            </p>
+
+            {status === "failed" && (
+              <button
+                type="button"
+                className="voice-agent__retry"
+                onClick={connect}
+              >
+                Try again
+              </button>
+            )}
+          </>
         )}
       </div>
 
-      <div className="voice-agent__bottom">
-        <button
-          type="button"
-          className="end-button"
-          onClick={handleEnd}
-        >
-          End Conversation
-        </button>
-      </div>
+      {hasStarted && (
+        <div className="voice-agent__bottom">
+          <button
+            type="button"
+            className="end-button"
+            onClick={handleEnd}
+          >
+            End Conversation
+          </button>
+        </div>
+      )}
 
-      {/* Audio from LIVO is attached here. */}
       <div
         ref={audioContainerRef}
         aria-hidden="true"
