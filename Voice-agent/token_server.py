@@ -18,11 +18,13 @@ app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        "https://livo-hotel-voice-agent.vercel.app",
         "http://localhost:5173",
-        "https://livo-hotel-voice-agent.vercel.app/",
+        "http://127.0.0.1:5173",
     ],
-    allow_methods=["POST"],
-    allow_headers=["Content-Type"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
