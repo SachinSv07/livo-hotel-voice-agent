@@ -4,6 +4,10 @@ LIVO is an AI-powered hotel concierge and operations platform that connects hote
 
 Guests interact with a room-specific digital concierge, while hotel staff use an operations dashboard to review requests and manage service workflows.
 
+## Project Demo
+
+https://github.com/user-attachments/assets/23d4baa9-ff22-411e-ab29-b47d53d02134
+
 ## Project Overview
 
 LIVO brings guest communication and hotel operations into one workflow:
